@@ -7,8 +7,7 @@ const AsmEngine = @import("../backend/engine/engine.zig").Engine;
 const ElfEngine = @import("../backend/elf/engine.zig").Engine;
 
 /// Generates a tiny example ELF executable with one RX text segment and one RW data segment.
-pub fn generate(io: std.Io) !void {
-    const allocator = std.heap.smp_allocator;
+pub fn generate(allocator: std.mem.Allocator, io: std.Io, output_path: []const u8) !void {
     const data_segment = "Hello, World!\n";
 
     var asm_engine = AsmEngine.init(allocator);
@@ -54,9 +53,9 @@ pub fn generate(io: std.Io) !void {
         data_virtual_address,
     );
 
-    var file = try std.Io.Dir.cwd().createFile(io, "output.elf", .{ .truncate = true });
+    var file = try std.Io.Dir.cwd().createFile(io, output_path, .{ .truncate = true });
     defer file.close(io);
 
     const file_size = try engine.finalizeToFile(io, file);
-    log.info("ELF file generated successfully, size: {d} bytes", .{file_size});
+    log.info("ELF file generated successfully: {s} ({d} bytes)", .{ output_path, file_size });
 }

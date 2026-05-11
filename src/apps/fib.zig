@@ -196,10 +196,13 @@ pub const Mode = enum {
     Engine,
 };
 
-pub fn run(mode: Mode) !void {
-    const allocator = std.heap.smp_allocator;
+pub const Options = struct {
+    mode: Mode = .Engine,
+    n: u64 = 10,
+};
 
-    const bytecode = switch (mode) {
+pub fn run(allocator: std.mem.Allocator, options: Options) !void {
+    const bytecode = switch (options.mode) {
         .Legacy => try generate_code_legacy(allocator),
         .Engine => try generate_code_engine(allocator),
     };
@@ -214,14 +217,13 @@ pub fn run(mode: Mode) !void {
     log.info("Executing the generated machine code...", .{});
 
     // Execute the program.
-    const n: u64 = 10;
-    const result = program.f()(n);
-    const expected = fib(n);
+    const result = program.f()(options.n);
+    const expected = fib(options.n);
 
     if (result != expected) {
         log.err("Unexpected result: got {d}, expected {d}", .{ result, expected });
     } else {
-        log.info("Execution successful: fib({d}) = {d}", .{ n, result });
+        log.info("Execution successful: fib({d}) = {d}", .{ options.n, result });
     }
 
     log.info("Execution finished.", .{});

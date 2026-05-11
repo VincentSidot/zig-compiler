@@ -7,12 +7,8 @@ const log = std.log;
 const helper = @import("../helper.zig");
 const logFunctionMake = helper.logFunctionMake;
 const printf = helper.printf;
-const eprintf = helper.eprintf;
 
 const Brainfuck = @import("../frontend/brainfuck/lib.zig");
-
-// Argument parsing logic
-const Args = @import("../args.zig").Args;
 
 // Define standard options for logging.
 const disableLog: bool = false;
@@ -21,34 +17,34 @@ pub const std_options: std.Options = .{
     .log_level = .debug,
 };
 
-pub fn start(init: std.process.Init) !void {
-    const allocator = std.heap.smp_allocator;
+pub const Mode = enum { interpret, jit, elf };
 
-    const args = Args.init(init.minimal.args, allocator) catch |err| {
-        eprintf("Error parsing arguments: {}\n", .{err});
-        return;
-    } orelse {
-        // If the arguments are null
-        return;
-    };
-    defer args.deinit();
+pub const Options = struct {
+    input_path: []const u8,
+    output_path: ?[]const u8 = null,
+    mode: Mode = .jit,
+    measure_time: bool = false,
+};
+
+pub fn start(init: std.process.Init, options: Options) !void {
+    const allocator = init.gpa;
 
     const Clock = std.Io.Clock.cpu_process;
     const io = init.io;
 
     var start_time: ?std.Io.Timestamp = null;
-    if (args.measure_time) {
+    if (options.measure_time) {
         start_time = Clock.now(io);
     }
 
     var tape = [_]u8{0} ** 30_000;
 
-    printf("Loading brainfuck code from file: {s}\n", .{args.input_path});
+    printf("Loading brainfuck code from file: {s}\n", .{options.input_path});
 
-    var interpreter = try Brainfuck.load_file(io, allocator, args.input_path);
+    var interpreter = try Brainfuck.load_file(io, allocator, options.input_path);
     defer interpreter.deinit();
 
-    switch (args.mode) {
+    switch (options.mode) {
         .interpret => {
             printf("Interpreting brainfuck code...\n", .{});
             try interpreter.interpret(&tape);
@@ -58,7 +54,7 @@ pub fn start(init: std.process.Init) !void {
             const compiled = try Brainfuck.compile(&interpreter);
             defer compiled.deinit();
 
-            if (args.output_path) |path| {
+            if (options.output_path) |path| {
                 try write_file(io, path, compiled.raw);
                 printf("Wrote compiled code to {s}\n", .{path});
             }
@@ -72,7 +68,7 @@ pub fn start(init: std.process.Init) !void {
                 io,
                 allocator,
                 &interpreter,
-                args.output_path orelse unreachable,
+                options.output_path orelse unreachable,
             );
         },
     }
@@ -131,7 +127,7 @@ fn generate_elf(
     const AsmEngine = @import("../backend/engine/engine.zig");
     const ElfEngine = @import("../backend/elf/engine.zig");
 
-    log.debug("Compile brainfuck code to machine code for ELF generation...\n", .{});
+    log.debug("Compile brainfuck code to machine code for ELF generation...", .{});
     var asm_engine = AsmEngine.init(allocator);
     defer asm_engine.deinit();
 
