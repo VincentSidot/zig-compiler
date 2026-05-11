@@ -186,7 +186,7 @@ Safe execution of dynamically generated machine code:
 ## CLI Reference
 
 ```
-Usage: rce [options] <input.bf>
+Usage: <appname> [options] <input.bf>
 
 Options:
   -h, --help            Show this help message
