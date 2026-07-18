@@ -23,7 +23,7 @@ This will generate a file with encoded instruction, then parse it with objdump t
 
 ## Step 2
 
-Ensure that the instruction is correctly decoded by objdump, and if this is okay. Update the tests files from `src/encoder/tests` to 
-include the new instruction, with the expected encoding, and run the tests to ensure that the instruction is correctly encoded and decoded.
+Ensure that the instruction is correctly decoded by objdump. If everything looks good, update the test files from `src/backend/encoder/tests/` to
+include the new instruction with the expected encoding, and run the tests to confirm it passes.
 
-If the instruction is not correctly encoded or decoded, you need to add the failed instruction into the `failed.md` file.
+If the instruction is not correctly encoded or decoded, add the failed instruction to `docs/failed.md`.

@@ -2,7 +2,7 @@
 
 A learning-focused project exploring compiler backends, JIT compilation, and low-level x86-64 machine code generation in Zig.
 
-**Status**: ✅ Active development, all tests passing (~12,300 LOC across 126 files)
+**Status**: ✅ Active development, all tests passing (~15,700 LOC across 123 files, 255 test functions)
 
 ## What This Project Does
 
@@ -11,6 +11,7 @@ This is a from-scratch implementation of:
 - **JIT compilation system** - compiles and executes code in memory
 - **Brainfuck compiler** - full-featured compiler with interpreter, JIT, and ELF generation modes
 - **ELF executable generator** - creates standalone Linux x86-64 binaries
+- **Custom CLI parser** - hand-written argument parser with subcommands, flags, and positional args
 
 This is **not a production tool**. It's an exploration sandbox for learning compiler construction, instruction encoding, and runtime code execution.
 
@@ -24,21 +25,29 @@ zig build
 zig build test
 
 # JIT compile and run Brainfuck (default mode)
-zig build run -- brainfuck/hello.bf
+zig build run -- brainfuck brainfuck/hello.bf
 
 # Interpret mode (no compilation)
-zig build run -- -m interpret brainfuck/hello.bf
+zig build run -- brainfuck brainfuck/hello.bf --mode interpret
 
 # Generate standalone ELF executable
-zig build run -- -m elf -o hello brainfuck/hello.bf
+zig build run -- brainfuck brainfuck/hello.bf --mode elf --output hello
 chmod +x hello
 ./hello
 
-# Save JIT-compiled machine code to file
-zig build run -- -m jit -o hello.bin brainfuck/hello.bf
-
 # Measure execution time
-zig build run -- -t brainfuck/mandelbrot.bf
+zig build run -- brainfuck brainfuck/mandelbrot.bf --time
+
+# Execute JIT-compiled Fibonacci
+zig build run -- fib --n 10
+
+# Generate sample ELF (hello world)
+zig build run -- elf --output hello.elf
+chmod +x hello.elf
+./hello.elf
+
+# Global verbose flag works with all subcommands
+zig build run -- -v brainfuck brainfuck/hello.bf
 ```
 
 ## Project Architecture
@@ -48,19 +57,28 @@ zig build run -- -t brainfuck/mandelbrot.bf
 ```
 zig-compiler/
 ├── src/
-│   ├── backend/          # Code generation and execution
-│   │   ├── encoder/      # x86-64 instruction encoder
-│   │   ├── engine/       # High-level assembly API
-│   │   └── elf/          # ELF executable generation
-│   ├── frontend/         # Language frontends
-│   │   └── brainfuck/    # Brainfuck tokenizer, lexer, compiler
-│   ├── apps/             # Application entry points
-│   ├── loader.zig        # Executable memory loader
-│   ├── args.zig          # CLI argument parsing
-│   └── main.zig          # Main entry point
-├── brainfuck/            # Sample Brainfuck programs
-├── docs/                 # Documentation
-└── build.zig             # Build configuration
+│   ├── apps/                   # Application entry points (CLI subcommands)
+│   │   ├── brainfuck.zig       # Brainfuck subcommand
+│   │   ├── elf.zig             # ELF sample subcommand
+│   │   └── fib.zig             # Fibonacci JIT demo subcommand
+│   ├── backend/                # Code generation and execution
+│   │   ├── encoder/            # x86-64 instruction encoder
+│   │   ├── engine/             # High-level assembly API (IR + two-pass layout)
+│   │   └── elf/                # ELF executable generation
+│   ├── frontend/               # Language frontends
+│   │   └── brainfuck/          # Brainfuck tokenizer, lexer, interpreter, compiler
+│   ├── args.zig                # Custom CLI argument parser
+│   ├── helper.zig              # Logging utilities
+│   ├── loader.zig              # Executable memory loader (mmap-based)
+│   ├── main.zig                # Main entry point + CLI dispatch
+│   ├── root.zig                # Library root (test aggregation)
+│   └── tests/                  # Integration tests
+│       └── loader.zig
+├── asm/                        # Hand-written assembly examples
+├── brainfuck/                  # Sample Brainfuck programs
+├── docs/                       # Documentation
+├── build.zig                   # Build configuration
+└── tester.zig                  # Instruction encoding validation helper
 ```
 
 ### Component Overview
@@ -82,13 +100,13 @@ Hand-coded x86-64 machine code generation with comprehensive instruction support
 - Immediate values
 - Proper REX prefix handling for 64-bit operations
 - ModR/M and SIB byte encoding
-- **1000+ test cases** validating against real x86-64 behavior
+- **255 test functions** validating against real x86-64 behavior
 
 **Key Files:**
-- `opcode.zig` - Instruction encoding implementations
+- `opcode/` - Instruction encoding implementations (one file per instruction)
 - `reg.zig` - Register definitions and utilities (~691 LOC)
 - `factory.zig` - Byte writing utilities
-- `tests/` - Comprehensive test suite per instruction
+- `tests/` - Comprehensive test suite per instruction (65 test files)
 
 #### 2. Backend - Assembly Engine (`src/backend/engine/`)
 
@@ -108,6 +126,7 @@ High-level assembly API with automatic label resolution and symbol patching:
 - `ir.zig` - Intermediate representation
 - `layout.zig` - Two-pass layout algorithm (~250 LOC)
 - `lower.zig` - IR to machine code lowering
+- `helper/` - Convenience methods for common instructions (mov, add, sub, cmp, ret, etc.)
 
 **Example Usage:**
 ```zig
@@ -155,6 +174,7 @@ Complete Brainfuck language implementation with multiple execution modes:
 - **Lexer** (`lexer.zig`) - Token processing and validation
 - **Interpreter** (`runner.zig`) - Direct interpretation without compilation
 - **JIT Compiler** (`compiler.zig`) - Brainfuck → x86-64 machine code (~299 LOC)
+- **Types** (`types.zig`) - Shared type definitions
 
 **Compiler Features:**
 - Optimized instruction sequences
@@ -183,21 +203,114 @@ Safe execution of dynamically generated machine code:
 **Key File:**
 - `loader.zig` - Function loader implementation (~126 LOC)
 
+#### 6. CLI Parser (`src/args.zig`)
+
+Hand-written argument parser with subcommand support:
+
+**Features:**
+- Subcommand-based CLI (like `git` or `cargo`)
+- Positional, option, and flag arguments
+- Short (`-m`) and long (`--mode`) options
+- Type-safe argument types (string, bool, int, enum)
+- Enum variant validation
+- Bundled short flags (`-vq`)
+- `--` to stop option parsing
+- Detailed help output with usage examples
+- Diagnostic error messages for missing/invalid args
+
+**Key File:**
+- `args.zig` - Parser implementation (~998 LOC, includes tests)
+
 ## CLI Reference
 
-```
-Usage: <appname> [options] <input.bf>
+The CLI uses a subcommand-based interface. Run `zig build run --` without args for the global help.
 
-Options:
-  -h, --help            Show this help message
-  -m, --mode <mode>     Choose execution mode:
-                        - interpret: Direct interpretation (no compilation)
-                        - jit: Compile to machine code and execute (default)
-                        - elf: Generate standalone ELF executable
-  -o, --output <path>   Write output to file:
-                        - For jit mode: save machine code bytecode
-                        - For elf mode: executable path (mandatory)
-  -t, --time            Measure and display execution time
+### Global Options
+
+| Option | Description |
+|--------|-------------|
+| `-v`, `--verbose` | Enable verbose logs |
+
+### Subcommand: `fib`
+
+Execute generated Fibonacci machine code (demonstrates JIT compilation).
+
+```
+app fib [--n <value>] [--mode <value>]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--n <value>` | Input for Fibonacci evaluation (default: 10) |
+| `--mode <value>` | Code generation backend: `legacy` or `engine` (default: `engine`) |
+
+**Examples:**
+```bash
+zig build run -- fib --n 10              # fib(10) = 55
+zig build run -- fib --n 15 --mode legacy  # Use legacy encoder (no engine)
+```
+
+### Subcommand: `brainfuck`
+
+Interpret, JIT, or emit ELF from Brainfuck source.
+
+```
+app brainfuck <input> [--mode <value>] [--output <value>] [--time]
+```
+
+| Argument | Description |
+|----------|-------------|
+| `<input>` | Path to the Brainfuck source file (required) |
+| `-m`, `--mode <value>` | Execution mode: `interpret`, `jit`, or `elf` (default: `jit`) |
+| `-o`, `--output <value>` | Output path for JIT bytes or ELF (mandatory in `elf` mode) |
+| `-t`, `--time` | Measure and display execution time |
+
+**Examples:**
+```bash
+# JIT compile and run (default)
+zig build run -- brainfuck brainfuck/hello.bf
+
+# Interpret mode
+zig build run -- brainfuck brainfuck/hello.bf --mode interpret
+
+# Generate standalone ELF
+zig build run -- brainfuck brainfuck/hello.bf --mode elf --output hello
+chmod +x hello
+./hello
+
+# With timing
+zig build run -- brainfuck brainfuck/mandelbrot.bf --time
+
+# Combine options
+zig build run -- -v brainfuck brainfuck/hello.bf --time
+```
+
+### Subcommand: `elf`
+
+Generate a sample ELF executable (hello world demo).
+
+```
+app elf [--output <value>]
+```
+
+| Option | Description |
+|--------|-------------|
+| `-o`, `--output <value>` | Path to the ELF output file (default: `output.elf`) |
+
+**Example:**
+```bash
+zig build run -- elf --output hello.elf
+chmod +x hello.elf
+./hello.elf
+```
+
+### Help
+
+```bash
+zig build run --                         # Global help
+zig build run -- fib --help              # Subcommand help
+zig build run -- brainfuck --help
+zig build run -- elf --help
 ```
 
 ## Execution Modes
@@ -206,22 +319,22 @@ Options:
 Direct interpretation without compilation. Useful for debugging and understanding program behavior.
 
 ```bash
-zig build run -- -m interpret brainfuck/hello.bf
+zig build run -- brainfuck brainfuck/hello.bf --mode interpret
 ```
 
 ### 2. JIT Mode (Default)
 Compiles to x86-64 machine code and executes in memory. Fast execution with ~300-400µs compilation overhead for small programs.
 
 ```bash
-zig build run -- brainfuck/hello.bf
-zig build run -- -m jit -t brainfuck/mandelbrot.bf  # With timing
+zig build run -- brainfuck brainfuck/hello.bf
+zig build run -- brainfuck brainfuck/mandelbrot.bf --time
 ```
 
 ### 3. ELF Mode
 Generates a standalone executable. The binary can be distributed and run without Zig or this compiler.
 
 ```bash
-zig build run -- -m elf -o hello brainfuck/hello.bf
+zig build run -- brainfuck brainfuck/hello.bf --mode elf --output hello
 chmod +x hello
 ./hello
 ```
@@ -258,7 +371,8 @@ zig test src/backend/encoder/tests/mov.zig
 ### Test Coverage
 
 **Encoder Tests** (`src/backend/encoder/tests/`):
-- **1000+ test cases** across all instructions
+- **255 test functions** across all instructions
+- 65 test files organized by instruction and operand size
 - Tests for every operand size variant (8/16/32/64-bit)
 - Register-to-register, register-to-memory, immediate values
 - Validates against expected machine code bytes
@@ -273,6 +387,13 @@ zig test src/backend/encoder/tests/mov.zig
 - Complete function compilation and execution
 - Fibonacci number generation via JIT
 - Loader functionality
+
+**CLI Parser Tests** (`src/args.zig`):
+- Option parsing (short, long, bundled)
+- Subcommand resolution
+- Required argument validation
+- `--` option parsing terminator
+- Enum variant validation
 
 ### Validation Methodology
 
@@ -356,7 +477,7 @@ Used extensively in ELF generation for data segment references.
 
 **Typical JIT compilation overhead:**
 - Hello World: ~300-400µs (includes compilation + execution)
-- Mandelbrot: Variable based on complexity
+- Mandelbrot: ~934ms (includes compilation + execution)
 - Interpretation mode: 10-100x slower than JIT for compute-heavy code
 
 **Code size:**
@@ -396,6 +517,7 @@ Core instruction encoding and engine logic are hand-written and validated, not g
 - x86-64 only (no 32-bit or other architectures)
 - Limited optimization passes
 - No debugging symbols in generated code
+- JIT `--output` flag has a bug with absolute paths (crashes on existing directories)
 
 ## Future Directions
 
@@ -418,7 +540,7 @@ The architecture is designed to support these extensions:
 ## Building & Requirements
 
 **Requirements:**
-- Zig 0.14.0+ (tested with master branch)
+- Zig 0.16.0+ (tested with master branch)
 - Linux x86-64 system
 - `objdump` for validation (optional, only for development)
 
@@ -474,4 +596,4 @@ Please note: This project prioritizes learning exploration over production readi
 
 ---
 
-**Current State**: All systems operational ✅ | 126 files | ~12,300 LOC | 0 compilation errors
+**Current State**: All systems operational ✅ | 123 files | ~15,700 LOC | 255 test functions | Zig 0.16.0
