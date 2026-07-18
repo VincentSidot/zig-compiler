@@ -102,7 +102,7 @@ fn write_file(io: std.Io, path: []const u8, data: []const u8) !void {
 
     if (std.fs.path.isAbsolute(path)) {
         if (std.Io.Dir.path.dirname(path)) |dir| {
-            try std.Io.Dir.createDirAbsolute(io, dir, .default_dir);
+            _ = std.Io.Dir.createDirAbsolute(io, dir, .default_dir) catch {};
         }
 
         file = try std.Io.Dir.createFileAbsolute(io, path, .{ .truncate = true });
