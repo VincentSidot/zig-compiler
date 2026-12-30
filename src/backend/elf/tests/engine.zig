@@ -23,8 +23,8 @@ test "elf engine lays out first segment directly after headers" {
     const bytes = try engine.finalize();
     defer std.testing.allocator.free(bytes);
 
-    const Elf64_Ehdr = std.elf.Elf64_Ehdr;
-    const Elf64_Phdr = std.elf.Elf64_Phdr;
+    const Elf64_Ehdr = elf.Format.Elf64_Ehdr;
+    const Elf64_Phdr = elf.Format.Elf64_Phdr;
     const header_size = @sizeOf(Elf64_Ehdr) + 2 * @sizeOf(Elf64_Phdr);
     const ehdr = std.mem.bytesAsValue(Elf64_Ehdr, bytes[0..@sizeOf(Elf64_Ehdr)]);
     const phdr0 = std.mem.bytesAsValue(
@@ -65,8 +65,8 @@ test "elf engine patches rel32 from immediate field" {
     const bytes = try engine.finalize();
     defer std.testing.allocator.free(bytes);
 
-    const Elf64_Ehdr = std.elf.Elf64_Ehdr;
-    const Elf64_Phdr = std.elf.Elf64_Phdr;
+    const Elf64_Ehdr = elf.Format.Elf64_Ehdr;
+    const Elf64_Phdr = elf.Format.Elf64_Phdr;
     const image_base: u64 = 0x400000;
     const header_size = @sizeOf(Elf64_Ehdr) + 2 * @sizeOf(Elf64_Phdr);
     const phdr1_start = @sizeOf(Elf64_Ehdr) + @sizeOf(Elf64_Phdr);
@@ -104,8 +104,8 @@ test "elf engine resolves payload addresses" {
     const bytes = try engine.finalize();
     defer std.testing.allocator.free(bytes);
 
-    const Elf64_Ehdr = std.elf.Elf64_Ehdr;
-    const Elf64_Phdr = std.elf.Elf64_Phdr;
+    const Elf64_Ehdr = elf.Format.Elf64_Ehdr;
+    const Elf64_Phdr = elf.Format.Elf64_Phdr;
     const phdr1_start = @sizeOf(Elf64_Ehdr) + @sizeOf(Elf64_Phdr);
     const phdr1 = std.mem.bytesAsValue(
         Elf64_Phdr,
@@ -136,8 +136,8 @@ test "elf engine reserves bss outside the file image" {
     const bytes = try engine.finalize();
     defer std.testing.allocator.free(bytes);
 
-    const Elf64_Ehdr = std.elf.Elf64_Ehdr;
-    const Elf64_Phdr = std.elf.Elf64_Phdr;
+    const Elf64_Ehdr = elf.Format.Elf64_Ehdr;
+    const Elf64_Phdr = elf.Format.Elf64_Phdr;
     const phdr1_start = @sizeOf(Elf64_Ehdr) + @sizeOf(Elf64_Phdr);
     const phdr1 = std.mem.bytesAsValue(
         Elf64_Phdr,

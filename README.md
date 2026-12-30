@@ -2,7 +2,7 @@
 
 A learning-focused project exploring compiler backends, JIT compilation, and low-level x86-64 machine code generation in Zig.
 
-**Status**: ✅ Active development, all tests passing (~15,700 LOC across 123 files, 255 test functions)
+**Status**: ✅ Active development on Zig 0.17.1; test suite passing
 
 ## What This Project Does
 
@@ -100,11 +100,11 @@ Hand-coded x86-64 machine code generation with comprehensive instruction support
 - Immediate values
 - Proper REX prefix handling for 64-bit operations
 - ModR/M and SIB byte encoding
-- **255 test functions** validating against real x86-64 behavior
+- Unit tests validating instruction encodings against expected x86-64 bytes
 
 **Key Files:**
 - `opcode/` - Instruction encoding implementations (one file per instruction)
-- `reg.zig` - Register definitions and utilities (~691 LOC)
+- `reg.zig` - Register definitions and utilities
 - `factory.zig` - Byte writing utilities
 - `tests/` - Comprehensive test suite per instruction (65 test files)
 
@@ -121,10 +121,10 @@ High-level assembly API with automatic label resolution and symbol patching:
 - Memory-safe with proper cleanup
 
 **Key Files:**
-- `engine.zig` - Main engine implementation (~190 LOC)
-- `op.zig` - Type-safe operand definitions (~601 LOC)
+- `engine.zig` - Main engine implementation
+- `op.zig` - Type-safe operand definitions
 - `ir.zig` - Intermediate representation
-- `layout.zig` - Two-pass layout algorithm (~250 LOC)
+- `layout.zig` - Two-pass layout algorithm
 - `lower.zig` - IR to machine code lowering
 - `helper/` - Convenience methods for common instructions (mov, add, sub, cmp, ret, etc.)
 
@@ -141,8 +141,8 @@ engine.mov(.rax, .immediate(42));
 try engine.bind(loop_start);  // Define label position
 engine.add(.rax, .immediate(1));
 engine.cmp(.rax, .immediate(100));
-engine.jl(.{ .label = loop_start });  // Jump back
-engine.ret(.default);
+engine.jcc(.l, .{ .label = loop_start });  // Jump back
+engine.ret();
 
 // Finalize and get machine code
 try engine.finalize();
@@ -162,7 +162,7 @@ Creates valid ELF64 executables for Linux x86-64:
 - Direct file output
 
 **Key Files:**
-- `engine.zig` - ELF construction API (~338 LOC)
+- `engine.zig` - ELF construction API
 - `lib.zig` - Public exports
 
 #### 4. Frontend - Brainfuck (`src/frontend/brainfuck/`)
@@ -173,7 +173,7 @@ Complete Brainfuck language implementation with multiple execution modes:
 - **Tokenizer** (`tokenizer.zig`) - Character stream → tokens
 - **Lexer** (`lexer.zig`) - Token processing and validation
 - **Interpreter** (`runner.zig`) - Direct interpretation without compilation
-- **JIT Compiler** (`compiler.zig`) - Brainfuck → x86-64 machine code (~299 LOC)
+- **JIT Compiler** (`compiler.zig`) - Brainfuck → x86-64 machine code through the assembly engine
 - **Types** (`types.zig`) - Shared type definitions
 
 **Compiler Features:**
@@ -201,7 +201,7 @@ Safe execution of dynamically generated machine code:
 - Automatic cleanup with `deinit()`
 
 **Key File:**
-- `loader.zig` - Function loader implementation (~126 LOC)
+- `loader.zig` - Function loader implementation
 
 #### 6. CLI Parser (`src/args.zig`)
 
@@ -219,7 +219,7 @@ Hand-written argument parser with subcommand support:
 - Diagnostic error messages for missing/invalid args
 
 **Key File:**
-- `args.zig` - Parser implementation (~998 LOC, includes tests)
+- `args.zig` - Parser implementation and tests
 
 ## CLI Reference
 
@@ -236,18 +236,17 @@ The CLI uses a subcommand-based interface. Run `zig build run --` without args f
 Execute generated Fibonacci machine code (demonstrates JIT compilation).
 
 ```
-app fib [--n <value>] [--mode <value>]
+app fib [--n <value>]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--n <value>` | Input for Fibonacci evaluation (default: 10) |
-| `--mode <value>` | Code generation backend: `legacy` or `engine` (default: `engine`) |
 
 **Examples:**
 ```bash
 zig build run -- fib --n 10              # fib(10) = 55
-zig build run -- fib --n 15 --mode legacy  # Use legacy encoder (no engine)
+zig build run -- fib --n 15              # fib(15) = 610
 ```
 
 ### Subcommand: `brainfuck`
@@ -371,7 +370,7 @@ zig test src/backend/encoder/tests/mov.zig
 ### Test Coverage
 
 **Encoder Tests** (`src/backend/encoder/tests/`):
-- **255 test functions** across all instructions
+- Instruction encoding tests across all supported instructions
 - 65 test files organized by instruction and operand size
 - Tests for every operand size variant (8/16/32/64-bit)
 - Register-to-register, register-to-memory, immediate values
@@ -517,7 +516,6 @@ Core instruction encoding and engine logic are hand-written and validated, not g
 - x86-64 only (no 32-bit or other architectures)
 - Limited optimization passes
 - No debugging symbols in generated code
-- JIT `--output` flag has a bug with absolute paths (crashes on existing directories)
 
 ## Future Directions
 
@@ -540,7 +538,7 @@ The architecture is designed to support these extensions:
 ## Building & Requirements
 
 **Requirements:**
-- Zig 0.16.0+ (tested with master branch)
+- Zig 0.17.1 (current `migration/zig-0.17` branch)
 - Linux x86-64 system
 - `objdump` for validation (optional, only for development)
 
@@ -596,4 +594,4 @@ Please note: This project prioritizes learning exploration over production readi
 
 ---
 
-**Current State**: All systems operational ✅ | 123 files | ~15,700 LOC | 255 test functions | Zig 0.16.0
+**Current State**: Active development on `migration/zig-0.17` | Zig 0.17.1

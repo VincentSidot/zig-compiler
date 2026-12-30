@@ -754,15 +754,15 @@ pub fn is_memory_register(comptime T: type) bool {
             .@"union" => |unionInfo| {
                 var foundField: u2 = 0;
 
-                for (unionInfo.fields) |field| {
-                    if (std.mem.eql(u8, field.name, "reg")) {
-                        if (is_index_register(field.type)) {
+                for (unionInfo.field_names, unionInfo.field_types) |name, field_type| {
+                    if (std.mem.eql(u8, name, "reg")) {
+                        if (is_index_register(field_type)) {
                             foundField |= 0b01;
                         } else {
                             return false; // The 'reg' field exists but is not a valid index register type
                         }
-                    } else if (std.mem.eql(u8, field.name, "mem")) {
-                        if (is_memory(field.type)) {
+                    } else if (std.mem.eql(u8, name, "mem")) {
+                        if (is_memory(field_type)) {
                             foundField |= 0b10;
                         } else {
                             return false; // The 'mem' field exists but is not of type Memory
@@ -791,14 +791,14 @@ pub fn is_index_register(comptime T: type) bool {
             .@"enum" => |enumInfo| {
                 var foundMethod: u4 = 0;
 
-                for (enumInfo.decls) |field| {
-                    if (std.mem.eql(u8, field.name, "reg_low3")) {
+                for (enumInfo.decl_names) |name| {
+                    if (std.mem.eql(u8, name, "reg_low3")) {
                         foundMethod |= 0b0001;
-                    } else if (std.mem.eql(u8, field.name, "is_extended")) {
+                    } else if (std.mem.eql(u8, name, "is_extended")) {
                         foundMethod |= 0b0010;
-                    } else if (std.mem.eql(u8, field.name, "need_rex")) {
+                    } else if (std.mem.eql(u8, name, "need_rex")) {
                         foundMethod |= 0b0100;
-                    } else if (std.mem.eql(u8, field.name, "is_high_register")) {
+                    } else if (std.mem.eql(u8, name, "is_high_register")) {
                         foundMethod |= 0b1000;
                     }
                 }
@@ -821,8 +821,8 @@ pub fn is_memory(comptime T: type) bool {
 pub fn fetch_index_register(comptime Mem: type) type {
     ensure_mem_reg(Mem);
 
-    inline for (@typeInfo(Mem).@"union".fields) |field| {
-        if (std.mem.eql(u8, field.name, "reg")) return field.type;
+    inline for (@typeInfo(Mem).@"union".field_names, @typeInfo(Mem).@"union".field_types) |name, field_type| {
+        if (std.mem.eql(u8, name, "reg")) return field_type;
     }
 
     @compileError("Unable to extract register type from memory register union");

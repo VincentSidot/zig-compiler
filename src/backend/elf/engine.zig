@@ -2,7 +2,7 @@ const std = @import("std");
 
 const log = std.log;
 
-const Format = struct {
+pub const Format = struct {
     pub const EI_NIDENT = 16;
     pub const ELFCLASS64: u8 = 2;
     pub const ELFDATA2LSB: u8 = 1;
@@ -49,7 +49,7 @@ const Format = struct {
     };
 
     pub fn ident() [EI_NIDENT]u8 {
-        var bytes = [_]u8{0} ** EI_NIDENT;
+        var bytes: [EI_NIDENT]u8 = @splat(0);
         bytes[0] = 0x7f;
         bytes[1] = 'E';
         bytes[2] = 'L';

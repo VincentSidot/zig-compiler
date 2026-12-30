@@ -165,7 +165,7 @@ fn enforce_calling_convention(comptime F: type) void {
         const type_info = @typeInfo(F);
         switch (type_info) {
             .@"fn" => |fn_info| {
-                if (!fn_info.calling_convention.eql(c_callconv)) {
+                if (!fn_info.attrs.@"callconv".eql(c_callconv)) {
                     @compileError("Provided function must use the C calling convention");
                 }
             },

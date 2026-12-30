@@ -37,7 +37,7 @@ pub fn start(init: std.process.Init, options: Options) !void {
         start_time = Clock.now(io);
     }
 
-    var tape = [_]u8{0} ** 30_000;
+    var tape: [30_000]u8 = @splat(0);
 
     printf("Loading brainfuck code from file: {s}\n", .{options.input_path});
 

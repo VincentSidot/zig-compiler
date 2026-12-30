@@ -53,13 +53,6 @@ fn buildParser(allocator: std.mem.Allocator) args.Parser {
                 .arg_type = args.ArgType.u64,
                 .long = "n",
             })
-            .addArg(.{
-                .name = "mode",
-                .description = "Code generation backend",
-                .kind = .option,
-                .arg_type = .{ .enumeration = .{ .variants = &.{ "legacy", "engine" } } },
-                .long = "mode",
-            })
             .build())
         .addSubcommand(brainfuck_cmd
             .setDescription("Interpret, JIT, or emit ELF from Brainfuck source")
@@ -142,21 +135,6 @@ fn decodeFibOptions(result: args.ParseResult) !fib.Options {
             .uint => |n| n,
             else => return error.InvalidFibValue,
         };
-    }
-
-    if (result.getSubcommand("mode")) |value| {
-        const mode = switch (value) {
-            .enumeration => |name| name,
-            else => return error.InvalidFibMode,
-        };
-
-        if (std.mem.eql(u8, mode, "legacy")) {
-            options.mode = .Legacy;
-        } else if (std.mem.eql(u8, mode, "engine")) {
-            options.mode = .Engine;
-        } else {
-            return error.InvalidFibMode;
-        }
     }
 
     return options;
